@@ -6,17 +6,9 @@ dist/
 *.egg-info/
 node_modules/
 
-# --- private data: NEVER commit to the public SDK repo ---
-# private/gated moat (lives in algovoi-keystone-private)
+# --- private / internal: never track in this repo ---
 PRIVATE.md
-STOREFRONT-DRAFT.md
-STOREFRONT*.md
-PLAN-*.md
 service/
-keystone_mcp.py
-keystone_service.py
-keystone_attest.py
-keystone_envelopes.py
 
 # secrets / keys / tokens / credentials
 .env
@@ -33,14 +25,10 @@ secrets/
 *.keystore
 id_rsa*
 *credential*
-*issuer*key*.json
 *-key.json
-admin_token*
-panel_token*
+*issuer*key*.json
 
 # local databases / signer state
 *.db
 *.sqlite
 *.sqlite3
-settlement-*.db
-settlement-signatures.db
