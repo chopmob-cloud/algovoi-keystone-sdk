@@ -1,6 +1,46 @@
+# --- build / caches ---
 __pycache__/
 *.pyc
 build/
 dist/
 *.egg-info/
 node_modules/
+
+# --- private data: NEVER commit to the public SDK repo ---
+# private/gated moat (lives in algovoi-keystone-private)
+PRIVATE.md
+STOREFRONT-DRAFT.md
+STOREFRONT*.md
+PLAN-*.md
+service/
+keystone_mcp.py
+keystone_service.py
+keystone_attest.py
+keystone_envelopes.py
+
+# secrets / keys / tokens / credentials
+.env
+.env.*
+*.env
+.secrets/
+secrets/
+*secret*
+*token*
+*.key
+*.pem
+*.p12
+*.pfx
+*.keystore
+id_rsa*
+*credential*
+*issuer*key*.json
+*-key.json
+admin_token*
+panel_token*
+
+# local databases / signer state
+*.db
+*.sqlite
+*.sqlite3
+settlement-*.db
+settlement-signatures.db
