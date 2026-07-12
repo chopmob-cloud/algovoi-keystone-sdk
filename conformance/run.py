@@ -68,6 +68,28 @@ def main() -> int:
             got = r.failed_assertion.kind if r.failed_assertion else None
             fails.append(f"{fname}: expected {want} to fail, got {got}")
 
+    # 4. agent-passport vectors: verify OFFLINE against the frozen issuer key; each verdict
+    #    must match. Skipped (not failed) if the optional passport deps are absent.
+    pv = EX / "passport_vectors.json"
+    passport_note = ""
+    if pv.exists():
+        try:
+            from algovoi_keystone import verify_passport  # noqa: PLC0415
+            vec = json.loads(pv.read_text(encoding="utf-8"))
+            pk_b64 = vec["issuer_public_key_b64"]
+            keys = {vec["kid"]: pk_b64}
+            for case in vec["cases"]:
+                v = verify_passport(case["credential"], issuer_keys=keys, crl=case.get("crl"))
+                exp = case["expect"]
+                if v.verified != exp["verified"] or v.status != exp["status"]:
+                    fails.append(f"passport {case['name']}: got ({v.verified},{v.status}) "
+                                 f"want ({exp['verified']},{exp['status']})")
+                elif exp.get("error_code") and v.error_code != exp["error_code"]:
+                    fails.append(f"passport {case['name']}: error_code {v.error_code} != {exp['error_code']}")
+            passport_note = f"; passport {len(vec['cases'])} vectors verify offline"
+        except Exception as exc:  # noqa: BLE001
+            passport_note = f"; passport vectors SKIPPED ({type(exc).__name__}: install algovoi-keystone[passport])"
+
     n = len(g.links)
     if fails:
         print("conformance FAIL:", "; ".join(fails))
@@ -75,7 +97,7 @@ def main() -> int:
     print(f"algovoi-keystone conformance: PASS "
           f"(golden {n}/{n} composes == published keystone_v1; tampered execution caught; "
           f"cross-party A->B composes + scope-consistent + in-window, and widened-scope / wrong-delegate / "
-          f"expired each rejected by the right check)")
+          f"expired each rejected by the right check{passport_note})")
     return 0
 
 

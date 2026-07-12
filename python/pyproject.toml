@@ -2,23 +2,33 @@
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
+# NOTE: renamed from "algovoi-keystone" to avoid colliding with the PUBLISHED umbrella
+# package of that name on the mirror (which is the keystone CLI + record validator). This is
+# the distinct CHAIN-composition verifier (verify_chain with @name binding + scope_subset /
+# not_revoked / journey assertions). Before any publish or co-install, also rename the import
+# package `algovoi_keystone` -> `algovoi_keystone_compose` to remove the runtime import clash.
 [project]
-name = "algovoi-keystone"
-version = "0.1.0"
-description = "Verify that an agentic-action keystone chain composes end to end (RFC 8785 JCS + SHA-256, offline). The composition layer no receipt checker has."
+name = "algovoi-keystone-compose"
+version = "0.2.0"
+description = "Verify agentic-action keystone CHAINS offline (RFC 8785 JCS + SHA-256): @name-bound composition with scope-subset, not-revoked and journey assertions. Distinct from the record-based keystone validator; the composition layer no receipt checker has."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "Apache-2.0"
 authors = [{ name = "AlgoVoi", email = "chopmob@gmail.com" }]
-keywords = ["keystone", "jcs", "rfc8785", "agent", "governance", "conformance", "composition", "audit"]
+keywords = ["keystone", "jcs", "rfc8785", "agent", "passport", "falcon", "pqc", "governance", "conformance", "composition", "audit"]
 dependencies = ["rfc8785>=0.1.2"]
+
+[project.optional-dependencies]
+# Verifying / minting Falcon-1024 agent passports needs a FIPS 206 verifier. Presenting a
+# passport (attaching it to an outbound call) needs nothing beyond the base install.
+passport = ["pqcrypto>=0.3.0"]
 
 [project.urls]
 Homepage = "https://github.com/chopmob-cloud/algovoi-keystone"
 Substrate = "https://docs.algovoi.co.uk/keystone"
 
 [project.scripts]
-keystone = "algovoi_keystone.cli:main"
+keystone-compose = "algovoi_keystone.cli:main"
 
 [tool.setuptools]
 packages = ["algovoi_keystone"]

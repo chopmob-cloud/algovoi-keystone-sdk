@@ -9,7 +9,7 @@ offline, with no issuer contact. A plain receipt checker recomputes individual
 digests. This recomputes the whole chain and proves it *binds*.
 
 ```
-keystone verify chain.json
+keystone-compose verify chain.json
 ```
 
 ```
@@ -33,7 +33,7 @@ Tamper any link and that link, and every link that binds it, diverge:
 KEYSTONE BROKEN at execution_ref: ... every link that binds it is therefore not provable from these bytes.
 ```
 
-(`keystone verify` exits 0 if the chain composes, 1 if any link is broken, 2 on a malformed chain.)
+(`keystone-compose verify` exits 0 if the chain composes, 1 if any link is broken, 2 on a malformed chain.)
 
 ## Why this exists
 
@@ -72,12 +72,33 @@ in [algovoi-jcs-conformance-vectors](https://github.com/chopmob-cloud/algovoi-jc
 ## Install
 
 ```bash
-pip install algovoi-keystone        # Python:  keystone verify chain.json
-npm  install -g @algovoi/keystone   # Node:    keystone verify chain.json
+pip install algovoi-keystone-compose      # Python:  keystone-compose verify chain.json
+npm  install -g @algovoi/keystone         # Node:    keystone verify chain.json
+```
+
+Verifying agent passports (not chains) additionally needs a FIPS 206 verifier:
+
+```bash
+pip install "algovoi-keystone-compose[passport]"
 ```
 
 Python and Node produce byte-identical references on every link. RFC 8785 JCS +
 SHA-256 is the whole dependency; the verifier makes no network call.
+
+## Documentation
+
+Full docs live in [`docs/`](docs/):
+
+| Doc | Covers |
+| --- | --- |
+| [Overview](docs/index.md) | The keystone model, and a map of every option |
+| [Quickstart](docs/quickstart.md) | Zero to a verified chain and a verified passport in five minutes |
+| [CLI reference](docs/cli.md) | Every `keystone-compose` command and flag, with exit codes |
+| [Chains](docs/chains.md) | The chain file format, `@name` composition, refs, the cap |
+| [Assertions](docs/assertions.md) | All five assertion kinds and the scope-containment model |
+| [Passports](docs/passport.md) | Present, inspect and verify agent passports offline |
+| [Python API](docs/python-api.md) | Every public function and dataclass |
+| [Conformance](docs/conformance.md) | Python and Node parity, and the example vectors |
 
 ## License
 

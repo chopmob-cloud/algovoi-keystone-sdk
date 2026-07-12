@@ -69,11 +69,59 @@ checks it. See [`examples/keystone-golden.json`](examples/keystone-golden.json)
 for the canonical chain (its values match the published `keystone_v1` composition
 in [algovoi-jcs-conformance-vectors](https://github.com/chopmob-cloud/algovoi-jcs-conformance-vectors)).
 
+## Agent passports (client half)
+
+An **Agent Passport** is a Falcon-1024 (FIPS 206) signed credential that binds an agent
+DID to scopes, a spend bound, and an expiry. The issuer runs inside the AlgoVoi payment
+rails; this package is the client an agent developer needs, both sides of the wire:
+
+**Present** your passport on an outbound call (needs nothing beyond the base install):
+
+```python
+from algovoi_keystone import load_credential, x402_headers, a2a_message_metadata
+
+cred = load_credential()                 # from $ALGOVOI_AGENT_PASSPORT, or pass a path
+headers  = x402_headers(cred)            # {"X-Agent-Passport": "<cred>"} on an x402 request
+metadata = a2a_message_metadata(cred)    # A2A message metadata carrying the passport
+```
+
+**Verify** a received passport fully offline, against the issuer's published key, with a
+stock trust base (`rfc8785` + `pqcrypto`, no AlgoVoi service in the trust path):
+
+```python
+from algovoi_keystone import verify_passport, resolve_keys_from_wellknown, fetch_crl
+
+# resolve the issuer key + revocation list once (or pin them from a local trust store)
+keys = resolve_keys_from_wellknown("https://pay.issuer.com")   # {kid: pk_bytes}
+crl  = fetch_crl("https://pay.issuer.com", next(iter(keys)))
+
+v = verify_passport(cred, issuer_keys=keys, crl=crl, required_scope="pay:invoice")
+if v:                                     # True only when status == "active"
+    print("ok:", v.agent_did, v.scopes, v.spend_limit_microusd)
+else:
+    print("refused:", v.status, v.error_code)   # revoked | expired | invalid | unverifiable
+```
+
+Verification is fail-closed: with no key resolved or no revocation confirmation, the verdict
+is `unverifiable`, never a default-trust `active`. The credential's `kid` is checked against
+`sha256(pk)[:16]` of the resolved key, so a swapped key cannot validate. Install the verifier
+extra with `pip install 'algovoi-keystone[passport]'`.
+
+From the CLI:
+
+```bash
+keystone passport inspect  <credential>                       # decode (does NOT trust)
+keystone passport verify   <credential> --issuer-url https://pay.issuer.com --scope pay:invoice
+keystone passport verify   <credential> --keys keys.json --crl crl.json    # strictly offline
+keystone passport present  <credential> --x402                # emit the header to attach
+```
+
 ## Install
 
 ```bash
-pip install algovoi-keystone        # Python:  keystone verify chain.json
-npm  install -g @algovoi/keystone   # Node:    keystone verify chain.json
+pip install algovoi-keystone            # Python:  keystone verify chain.json
+pip install 'algovoi-keystone[passport]'  # + Falcon-1024 passport verify
+npm  install -g @algovoi/keystone       # Node:    keystone verify chain.json
 ```
 
 Python and Node produce byte-identical references on every link. RFC 8785 JCS +
