@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 from algovoi_keystone import verify_chain  # noqa: E402
+from algovoi_keystone.verify import KeystoneError  # noqa: E402
 
 EX = ROOT / "examples"
 
@@ -90,6 +91,34 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             passport_note = f"; passport vectors SKIPPED ({type(exc).__name__}: install algovoi-keystone[passport])"
 
+    # 5. Alias escape: '@@name' is the literal '@name' and never resolves, even when a
+    #    link of that name exists. Without this, domain data beginning with '@' is either
+    #    rejected or silently replaced by a reference, so the hashed preimage would not be
+    #    what the author wrote. An unescaped unknown alias must still fail closed.
+    ae = EX / "alias-escape.json"
+    alias_note = ""
+    if ae.exists():
+        vec = json.loads(ae.read_text(encoding="utf-8"))
+        for case in vec["cases"]:
+            exp = case["expect"]
+            try:
+                r = verify_chain({"chain": case["chain"]})
+            except KeystoneError as exc:
+                if exp.get("error_contains", "!") not in str(exc):
+                    fails.append(f"alias {case['name']}: wrong error {exc}")
+                continue
+            if "error_contains" in exp:
+                fails.append(f"alias {case['name']}: expected an error, chain verified")
+                continue
+            if r.ok is not exp["ok"]:
+                fails.append(f"alias {case['name']}: ok={r.ok} want {exp['ok']}")
+            for link in r.links:
+                if link.computed != exp["refs"][link.name]:
+                    fails.append(f"alias {case['name']}/{link.name}: {link.computed} != {exp['refs'][link.name]}")
+                if link.binds != exp["binds"][link.name]:
+                    fails.append(f"alias {case['name']}/{link.name}: binds {link.binds} != {exp['binds'][link.name]}")
+        alias_note = f"; alias escape {len(vec['cases'])} cases (literal '@@' never binds, unknown alias fails closed)"
+
     n = len(g.links)
     if fails:
         print("conformance FAIL:", "; ".join(fails))
@@ -97,7 +126,7 @@ def main() -> int:
     print(f"algovoi-keystone conformance: PASS "
           f"(golden {n}/{n} composes == published keystone_v1; tampered execution caught; "
           f"cross-party A->B composes + scope-consistent + in-window, and widened-scope / wrong-delegate / "
-          f"expired each rejected by the right check{passport_note})")
+          f"expired each rejected by the right check{alias_note}{passport_note})")
     return 0
 
 

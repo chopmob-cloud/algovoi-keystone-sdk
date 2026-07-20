@@ -32,8 +32,15 @@ def _ref(obj: Any) -> str:
 
 
 def _resolve(value: Any, refs: dict[str, str], link_name: str) -> Any:
-    """Replace every '@name' marker with the already-computed reference of link `name`."""
+    """Replace every '@name' marker with the already-computed reference of link `name`.
+
+    A leading '@@' is an escape: '@@name' is the literal string '@name' and never
+    resolves. Domain data that legitimately begins with '@' (handles, some DIDs)
+    is written escaped, so it can never be mistaken for a composition marker.
+    """
     if isinstance(value, str) and value.startswith("@"):
+        if value.startswith("@@"):
+            return value[1:]
         target = value[1:]
         if target not in refs:
             raise KeystoneError(
@@ -116,7 +123,8 @@ class ChainResult:
 
 def _binds(value: Any, acc: list[str]) -> None:
     if isinstance(value, str) and value.startswith("@"):
-        acc.append(value[1:])
+        if not value.startswith("@@"):
+            acc.append(value[1:])
     elif isinstance(value, list):
         for v in value:
             _binds(v, acc)

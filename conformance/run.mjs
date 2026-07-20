@@ -47,6 +47,25 @@ for (const [fname, want] of [["delegation-broken-scope", "scope_subset"], ["dele
   else if (!r.failedAssertion || r.failedAssertion.kind !== want) fails.push(`${fname}: expected ${want}, got ${r.failedAssertion ? r.failedAssertion.kind : null}`);
 }
 
+// alias escape: '@@name' is the literal '@name' and never resolves, even when a link of
+// that name exists; an unescaped unknown alias still fails closed. Same vectors as Python.
+const ae = load("alias-escape.json");
+for (const c of ae.cases) {
+  const exp = c.expect;
+  let r = null;
+  try { r = verifyChain({ chain: c.chain }); }
+  catch (e) {
+    if (!exp.error_contains || !e.message.includes(exp.error_contains)) fails.push(`alias ${c.name}: wrong error ${e.message}`);
+    continue;
+  }
+  if (exp.error_contains) { fails.push(`alias ${c.name}: expected an error, chain verified`); continue; }
+  if (r.ok !== exp.ok) fails.push(`alias ${c.name}: ok=${r.ok} want ${exp.ok}`);
+  for (const l of r.links) {
+    if (l.computed !== exp.refs[l.name]) fails.push(`alias ${c.name}/${l.name}: ${l.computed} != ${exp.refs[l.name]}`);
+    if (JSON.stringify(l.binds) !== JSON.stringify(exp.binds[l.name])) fails.push(`alias ${c.name}/${l.name}: binds ${JSON.stringify(l.binds)} != ${JSON.stringify(exp.binds[l.name])}`);
+  }
+}
+
 const n = g.links.length;
 if (fails.length) { console.error("conformance FAIL:", fails.join("; ")); process.exit(1); }
-console.log(`algovoi-keystone conformance: PASS (golden ${n}/${n} == published keystone_v1; tampered execution caught; cross-party A->B composes + scope-consistent + in-window, widened/wrong-delegate/expired each rejected by the right check) [Node == Python]`);
+console.log(`algovoi-keystone conformance: PASS (golden ${n}/${n} == published keystone_v1; tampered execution caught; cross-party A->B composes + scope-consistent + in-window, widened/wrong-delegate/expired each rejected by the right check; alias escape ${ae.cases.length} cases, literal '@@' never binds) [Node == Python]`);

@@ -79,8 +79,38 @@ from algovoi_keystone_connect import synth_ref
 grant_stub = synth_ref("grant", ceiling_usd=500)   # a stable placeholder reference
 ```
 
+## Literal `@` values: the `@@` escape
+
+Some domain data legitimately begins with `@`: social handles, some identifier
+schemes, anything you carry through verbatim. Write it with a doubled `@` and it is
+kept as a literal, never resolved:
+
+```json
+{
+  "chain": [
+    { "name": "acmecorp", "preimage": { "id": "did:web:acme.example" } },
+    { "name": "post",     "preimage": { "author": "@acmecorp", "author_handle": "@@acmecorp" } }
+  ]
+}
+```
+
+Here `author` is an **alias** and resolves to `acmecorp`'s reference, while
+`author_handle` is the **literal string** `@acmecorp`. The escape wins even though a
+link of that name exists, so the two fields hash differently and `post` binds only
+`acmecorp` once, via `author`.
+
+Only a **leading** `@` is a marker. An address such as `support@shop.example` was
+never ambiguous and needs no escape.
+
+The escape is what makes an unescaped `@name` safe to fail closed: because you can
+always write the literal you meant, an unescaped alias that names no earlier link is
+unambiguously an error rather than text. Vectors for all four cases are in
+[`examples/alias-escape.json`](../examples/alias-escape.json), checked by both the
+Python and Node conformance runners.
+
 ## Rules
 
+- A leading `@@` is a literal `@`. `@@name` is never resolved and never binds.
 - An alias must point at an **earlier** link. A `@name` that names a later link, or
   one that does not exist, is a structural error (the chain is rejected, exit `2`).
 - Link `name`s must be unique within the chain.

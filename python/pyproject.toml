@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 # package `algovoi_keystone` -> `algovoi_keystone_compose` to remove the runtime import clash.
 [project]
 name = "algovoi-keystone-compose"
-version = "0.2.0"
+version = "0.2.2"
 description = "Verify agentic-action keystone CHAINS offline (RFC 8785 JCS + SHA-256): @name-bound composition with scope-subset, not-revoked and journey assertions. Distinct from the record-based keystone validator; the composition layer no receipt checker has."
 readme = "README.md"
 requires-python = ">=3.9"

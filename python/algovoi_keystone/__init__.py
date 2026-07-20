@@ -37,4 +37,4 @@ __all__ = [
     "PassportError", "kid_for_key", "load_credential", "x402_headers",
     "a2a_message_metadata", "resolve_keys_from_wellknown", "fetch_crl",
 ]
-__version__ = "0.2.0"
+__version__ = "0.2.2"

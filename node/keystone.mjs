@@ -21,8 +21,12 @@ export class KeystoneError extends Error {}
 
 const ref = (obj) => "sha256:" + createHash("sha256").update(Buffer.from(canonicalize(obj), "utf-8")).digest("hex");
 
+// A leading "@@" is an escape: "@@name" is the literal string "@name" and never
+// resolves. Domain data that legitimately begins with "@" (handles, some DIDs) is
+// written escaped, so it can never be mistaken for a composition marker.
 function resolve(value, refs, linkName) {
   if (typeof value === "string" && value.startsWith("@")) {
+    if (value.startsWith("@@")) return value.slice(1);
     const target = value.slice(1);
     if (!(target in refs)) throw new KeystoneError(`link '${linkName}' references @${target}, which is not an earlier link`);
     return refs[target];
@@ -37,7 +41,7 @@ function resolve(value, refs, linkName) {
 }
 
 function bindsOf(value, acc) {
-  if (typeof value === "string" && value.startsWith("@")) acc.push(value.slice(1));
+  if (typeof value === "string" && value.startsWith("@")) { if (!value.startsWith("@@")) acc.push(value.slice(1)); }
   else if (Array.isArray(value)) for (const v of value) bindsOf(v, acc);
   else if (value && typeof value === "object") for (const v of Object.values(value)) bindsOf(v, acc);
 }
