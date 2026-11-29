@@ -77,7 +77,12 @@ function getPath(path, preimages) {
   if (!path.includes(".")) throw new KeystoneError(`assertion path '${path}' must be 'link.field'`);
   const [link, ...rest] = path.split(".");
   if (!(link in preimages)) throw new KeystoneError(`assertion references link '${link}', not in the chain`);
-  return preimages[link][rest.join(".")];
+  // An absent field is an error, never undefined. Returning undefined silently made an
+  // assertion between two missing fields compare equal and PASS, so a typo or a renamed
+  // field turned a load-bearing assertion vacuous while the chain still reported ok.
+  const fld = rest.join(".");
+  if (!(fld in preimages[link])) throw new KeystoneError(`assertion path '${path}' names no field on link '${link}'`);
+  return preimages[link][fld];
 }
 
 function evalAssertion(a, preimages) {

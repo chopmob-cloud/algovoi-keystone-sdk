@@ -1,0 +1,61 @@
+name: build-and-publish-wheels
+
+# Builds algovoi-keystone-compose for the full platform matrix and (on a GitHub
+# Release) publishes to PyPI. Keep this repo PRIVATE: cibuildwheel builds from the
+# .pyx sources, so the source lives here even though only compiled .so/.pyd wheels
+# are published.
+
+on:
+  workflow_dispatch: {}     # build on demand (artifacts only, no publish)
+  release:
+    types: [published]      # a published Release builds AND uploads to PyPI
+
+jobs:
+  build_wheels:
+    name: wheels on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest    # Linux x86_64 + aarch64 (via QEMU)
+          - os: macos-13         # macOS Intel (x86_64)
+          - os: macos-14         # macOS Apple Silicon (arm64)
+          - os: windows-latest   # Windows AMD64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up QEMU for aarch64 (Linux only)
+        if: runner.os == 'Linux'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Build + test wheels
+        uses: pypa/cibuildwheel@v2.21.3
+        with:
+          package-dir: python           # the compose package lives in python/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}
+          path: ./wheelhouse/*.whl
+
+  publish:
+    name: publish to PyPI
+    needs: build_wheels
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    environment: pypi
+    permissions:
+      id-token: write               # PyPI Trusted Publishing (no token secret needed)
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: wheels-*
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+          skip-existing: true         # additive: fills in the missing platform wheels

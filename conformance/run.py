@@ -119,6 +119,30 @@ def main() -> int:
                     fails.append(f"alias {case['name']}/{link.name}: binds {link.binds} != {exp['binds'][link.name]}")
         alias_note = f"; alias escape {len(vec['cases'])} cases (literal '@@' never binds, unknown alias fails closed)"
 
+    # 6. Assertion paths: a path must name a field that exists. An absent field is an
+    #    error, never None -- otherwise field_equals between two missing fields compares
+    #    None == None and PASSES, so a typo silently makes a load-bearing assertion vacuous.
+    ap = EX / "assertion-paths.json"
+    apath_note = ""
+    if ap.exists():
+        vec = json.loads(ap.read_text(encoding="utf-8"))
+        for case in vec["cases"]:
+            exp = case["expect"]
+            try:
+                r = verify_chain({"chain": vec["chain"], "assertions": case["assertions"]})
+            except KeystoneError as exc:
+                if exp.get("error_contains", "!") not in str(exc):
+                    fails.append(f"apath {case['name']}: wrong error {exc}")
+                continue
+            if "error_contains" in exp:
+                fails.append(f"apath {case['name']}: expected an error, chain verified")
+                continue
+            if r.ok is not exp["ok"]:
+                fails.append(f"apath {case['name']}: ok={r.ok} want {exp['ok']}")
+            if [a.ok for a in r.assertions] != exp["assertions_ok"]:
+                fails.append(f"apath {case['name']}: assertions {[a.ok for a in r.assertions]} != {exp['assertions_ok']}")
+        apath_note = f"; assertion paths {len(vec['cases'])} cases (absent field errors, never a silent null match)"
+
     n = len(g.links)
     if fails:
         print("conformance FAIL:", "; ".join(fails))
@@ -126,7 +150,7 @@ def main() -> int:
     print(f"algovoi-keystone conformance: PASS "
           f"(golden {n}/{n} composes == published keystone_v1; tampered execution caught; "
           f"cross-party A->B composes + scope-consistent + in-window, and widened-scope / wrong-delegate / "
-          f"expired each rejected by the right check{alias_note}{passport_note})")
+          f"expired each rejected by the right check{alias_note}{apath_note}{passport_note})")
     return 0
 
 

@@ -69,6 +69,11 @@ class LinkResult:
 # scope means it does not constrain that dimension. fail-closed where the outer
 # constrains a dimension the inner does not demonstrate it stays within.
 
+def _is_number(x: Any) -> bool:
+    """A real numeric bound: int or float, but NOT bool (bool is an int subclass)."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
 def scope_contains(outer: Any, inner: Any) -> tuple[bool, str]:
     """True iff `inner` is wholly within `outer` (the inner widened nothing)."""
     if not isinstance(outer, dict) or not isinstance(inner, dict):
@@ -79,16 +84,30 @@ def scope_contains(outer: Any, inner: Any) -> tuple[bool, str]:
         i = [s for s in str(inner.get("resource", "")).strip("/").split("/") if s != ""]
         if i[: len(o)] != o:
             return (False, f"resource {inner.get('resource')!r} not within {outer['resource']!r}")
-    # numeric bound: inner <= outer
+    # numeric bound: inner <= outer. Both sides must be real numbers (not bool,
+    # not a numeric string): `iv > outer` on mixed types raised an uncaught
+    # TypeError (crash / DoS, since callers only catch KeystoneError), and bool is
+    # an int subclass so `max_amount: true` slipped through as 1. Fail closed here.
     if "max_amount" in outer:
         iv = inner.get("max_amount")
-        if iv is None or iv > outer["max_amount"]:
-            return (False, f"max_amount {iv} exceeds {outer['max_amount']}")
-    # set dimensions: inner subset of outer
+        ov = outer["max_amount"]
+        if not _is_number(ov):
+            return (False, f"outer max_amount {ov!r} is not a numeric bound")
+        if not _is_number(iv):
+            return (False, f"max_amount {iv!r} is not a numeric bound")
+        if iv > ov:
+            return (False, f"max_amount {iv} exceeds {ov}")
+    # set dimensions: inner subset of outer. Both must be lists: a string authored
+    # as `capabilities: "admin"` was coerced by set() into a char-set, so an inner
+    # of ["a","d","m","i","n"] tested as a subset and WIDENED silently.
     for dim in ("capabilities", "jurisdictions"):
         if dim in outer:
-            if not set(inner.get(dim, [])) <= set(outer[dim]):
-                return (False, f"{dim} {inner.get(dim)} not a subset of {outer[dim]}")
+            ov = outer[dim]
+            iv = inner.get(dim, [])
+            if not isinstance(ov, list) or not isinstance(iv, list):
+                return (False, f"{dim} must be a list on both scopes (got outer={ov!r}, inner={iv!r})")
+            if not set(iv) <= set(ov):
+                return (False, f"{dim} {iv} not a subset of {ov}")
     return (True, "")
 
 
@@ -140,7 +159,12 @@ def _get(path: str, preimages: dict[str, Any]) -> Any:
     link, _, fld = path.partition(".")
     if link not in preimages:
         raise KeystoneError(f"assertion references link '{link}', which is not in the chain")
-    return preimages[link].get(fld)
+    # An absent field is an error, never None. Returning None silently made an assertion
+    # between two missing fields compare None == None and PASS, so a typo or a renamed
+    # field turned a load-bearing assertion vacuous while the chain still reported ok.
+    if fld not in preimages[link]:
+        raise KeystoneError(f"assertion path '{path}' names no field on link '{link}'")
+    return preimages[link][fld]
 
 
 def _assert(a: dict, preimages: dict[str, Any]) -> AssertionResult:
@@ -200,12 +224,20 @@ def _assert(a: dict, preimages: dict[str, Any]) -> AssertionResult:
     raise KeystoneError(f"unknown assertion kind '{kind}'")
 
 
-def verify_chain(chain: dict) -> ChainResult:
+def verify_chain(chain: dict, *, require: list[dict] | None = None) -> ChainResult:
     """Recompute every link in order, enforcing structural composition via @name refs.
 
     `chain` = {"chain": [ {"name": str, "preimage": obj, "ref"?: str}, ... ]}.
     Returns a ChainResult; `.ok` is True only if every link recomputes and (where an
     expected `ref` is supplied) matches it.
+
+    Semantic assertions (scope_subset / not_revoked / time_within / ...) are only
+    checked when present, and the `assertions` array comes from the chain itself --
+    so a chain that widens scope can escape the guard simply by omitting the
+    assertion. Pass `require=[{...}, ...]` to pin the assertions the RELYING PARTY
+    demands: each is evaluated against the chain independently of what the chain
+    declared, folded into `.assertions`, and must pass for `.ok`. A required
+    assertion that names an absent link/field raises KeystoneError (fail closed).
     """
     links = chain.get("chain")
     if not isinstance(links, list) or not links:
@@ -236,6 +268,12 @@ def verify_chain(chain: dict) -> ChainResult:
 
     # semantic assertions: cross-party binding, scope-consistency, temporal validity
     for a in chain.get("assertions", []):
+        result.assertions.append(_assert(a, preimages))
+
+    # relying-party-required assertions: evaluated regardless of what the chain
+    # declared, so an invariant cannot be dodged by omission. Folded into
+    # `.assertions` so they count toward `.ok` and show in the report.
+    for a in (require or []):
         result.assertions.append(_assert(a, preimages))
 
     # the final link is a "cap" if it aggregates two or more prior links into one verdict

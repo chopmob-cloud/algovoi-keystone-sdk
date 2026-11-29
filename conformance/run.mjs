@@ -66,6 +66,23 @@ for (const c of ae.cases) {
   }
 }
 
+// assertion paths: an absent field is an error, never undefined -- otherwise field_equals
+// between two missing fields compares equal and PASSES. Same vectors as Python.
+const ap = load("assertion-paths.json");
+for (const c of ap.cases) {
+  const exp = c.expect;
+  let r = null;
+  try { r = verifyChain({ chain: ap.chain, assertions: c.assertions }); }
+  catch (e) {
+    if (!exp.error_contains || !e.message.includes(exp.error_contains)) fails.push(`apath ${c.name}: wrong error ${e.message}`);
+    continue;
+  }
+  if (exp.error_contains) { fails.push(`apath ${c.name}: expected an error, chain verified`); continue; }
+  if (r.ok !== exp.ok) fails.push(`apath ${c.name}: ok=${r.ok} want ${exp.ok}`);
+  if (JSON.stringify(r.assertions.map((a) => a.ok)) !== JSON.stringify(exp.assertions_ok))
+    fails.push(`apath ${c.name}: assertions ${JSON.stringify(r.assertions.map((a) => a.ok))} != ${JSON.stringify(exp.assertions_ok)}`);
+}
+
 const n = g.links.length;
 if (fails.length) { console.error("conformance FAIL:", fails.join("; ")); process.exit(1); }
-console.log(`algovoi-keystone conformance: PASS (golden ${n}/${n} == published keystone_v1; tampered execution caught; cross-party A->B composes + scope-consistent + in-window, widened/wrong-delegate/expired each rejected by the right check; alias escape ${ae.cases.length} cases, literal '@@' never binds) [Node == Python]`);
+console.log(`algovoi-keystone conformance: PASS (golden ${n}/${n} == published keystone_v1; tampered execution caught; cross-party A->B composes + scope-consistent + in-window, widened/wrong-delegate/expired each rejected by the right check; alias escape ${ae.cases.length} cases, literal '@@' never binds; assertion paths ${ap.cases.length} cases, absent field errors) [Node == Python]`);

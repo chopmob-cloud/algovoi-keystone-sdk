@@ -1,34 +1,54 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=70", "Cython>=3.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
-# NOTE: renamed from "algovoi-keystone" to avoid colliding with the PUBLISHED umbrella
-# package of that name on the mirror (which is the keystone CLI + record validator). This is
-# the distinct CHAIN-composition verifier (verify_chain with @name binding + scope_subset /
-# not_revoked / journey assertions). Before any publish or co-install, also rename the import
-# package `algovoi_keystone` -> `algovoi_keystone_compose` to remove the runtime import clash.
+# The chain-composition verifier + agent-passport client. Ships as compiled
+# submodules (algovoi_keystone.verify / algovoi_keystone.passport) of the
+# algovoi_keystone namespace, whose __init__ and `keystone` CLI are owned by the
+# algovoi-keystone (meta) distribution declared as a dependency below. This
+# removes the previous algovoi_keystone/__init__.py + cli.py file collision
+# between the two distributions (last-writer-wins on install order).
 [project]
 name = "algovoi-keystone-compose"
-version = "0.2.2"
-description = "Verify agentic-action keystone CHAINS offline (RFC 8785 JCS + SHA-256): @name-bound composition with scope-subset, not-revoked and journey assertions. Distinct from the record-based keystone validator; the composition layer no receipt checker has."
+version = "0.3.0"
+description = "Verify agentic-action keystone CHAINS offline (RFC 8785 JCS + SHA-256): @name-bound composition with scope-subset, not-revoked and journey assertions, plus the agent-passport client. Cython-compiled submodules of the algovoi_keystone namespace."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "Apache-2.0"
 authors = [{ name = "AlgoVoi", email = "chopmob@gmail.com" }]
 keywords = ["keystone", "jcs", "rfc8785", "agent", "passport", "falcon", "pqc", "governance", "conformance", "composition", "audit"]
-dependencies = ["rfc8785>=0.1.2"]
+dependencies = [
+    "algovoi-keystone>=0.2.0",
+    "algovoi-substrate>=0.5.0",
+    "rfc8785>=0.1.2",
+]
 
 [project.optional-dependencies]
-# Verifying / minting Falcon-1024 agent passports needs a FIPS 206 verifier. Presenting a
-# passport (attaching it to an outbound call) needs nothing beyond the base install.
-passport = ["pqcrypto>=0.3.0"]
+# Verifying / minting Falcon-1024 agent passports needs a FIPS 206 verifier.
+# pqcrypto 1.0.0 is a stub without Falcon-1024; pin to 0.4.0 which has the Falcon API.
+passport = ["pqcrypto==0.4.0"]
 
 [project.urls]
 Homepage = "https://github.com/chopmob-cloud/algovoi-keystone"
 Substrate = "https://docs.algovoi.co.uk/keystone"
 
-[project.scripts]
-keystone-compose = "algovoi_keystone.cli:main"
+# --- cibuildwheel: build the full platform matrix (Linux x86_64+aarch64,
+#     macOS Intel+Apple-Silicon, Windows) across CPython 3.10-3.13. The .pyx
+#     sources have no external C dependencies, so every platform compiles with
+#     just its stock toolchain + Cython (from build-system.requires). ----------
+[tool.cibuildwheel]
+build = "cp310-* cp311-* cp312-* cp313-*"
+skip = "pp* *-musllinux_*"
+build-frontend = "build"
+# Smoke-test each wheel on its native platform: the compiled verifier imports and runs.
+test-requires = ["algovoi-keystone>=0.2.0", "algovoi-substrate>=0.5.0", "rfc8785>=0.1.2"]
+test-command = "python -c \"from algovoi_keystone import verify_chain; assert verify_chain({'chain':[{'name':'a','preimage':{'x':1}}]}).ok; print('ok', __import__('algovoi_keystone').verify.__file__)\""
 
-[tool.setuptools]
-packages = ["algovoi_keystone"]
+[tool.cibuildwheel.linux]
+archs = ["x86_64", "aarch64"]
+
+[tool.cibuildwheel.macos]
+archs = ["x86_64", "arm64"]
+
+[tool.cibuildwheel.windows]
+archs = ["AMD64"]

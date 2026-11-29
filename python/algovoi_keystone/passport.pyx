@@ -326,7 +326,15 @@ def verify_passport(
         if require_revocation_check:
             return _fail("unverifiable", "REVOCATION_CHECK_FAILED",
                          "could not confirm revocation status")
-    elif passport_id and passport_id in revoked:
+    elif not passport_id:
+        # A CRL was supplied but this credential carries no passport_id, so its
+        # revocation status cannot be confirmed against the list. Previously this
+        # fell through to 'active' -- an id-less credential was permanently
+        # unrevocable. Fail closed when a revocation check is required.
+        if require_revocation_check:
+            return _fail("unverifiable", "REVOCATION_ID_MISSING",
+                         "credential has no passport_id to check against the CRL")
+    elif passport_id in revoked:
         return _fail("revoked", "REVOKED", "credential has been revoked")
 
     # 7. caller assertions (the signature already held, so status stays 'active')

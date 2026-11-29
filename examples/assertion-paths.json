@@ -1,0 +1,46 @@
+{
+  "set": "assertion_paths_v1",
+  "description": "Assertion paths must name a field that exists. An absent field is an error, never a null. Before this was enforced, 'field_equals' between two paths that named nothing compared null to null and PASSED, so a typo or a renamed field turned a load-bearing assertion into a no-op while the chain still reported ok. field_equals is what binds a revoker to a grantor and a delegate to its grant, so a vacuous one is a verification that proves nothing and reports success.",
+  "chain": [
+    { "name": "grant", "preimage": { "granted_by": "alice", "ceiling": 500 } },
+    { "name": "charge", "preimage": { "under": "@grant", "spender": "alice", "amount": 100 } }
+  ],
+  "cases": [
+    {
+      "name": "both-paths-name-nothing-must-error",
+      "why": "The dangerous case. Neither field exists, so a null-to-null comparison used to pass and validate the chain.",
+      "assertions": [{ "kind": "field_equals", "a": "grant.NOSUCH", "b": "charge.ALSOMISSING" }],
+      "expect": { "error_contains": "names no field on link" }
+    },
+    {
+      "name": "one-path-names-nothing-must-error",
+      "why": "A single bad path is equally a broken assertion, not a failed one. Erroring says the chain is malformed rather than merely invalid.",
+      "assertions": [{ "kind": "field_equals", "a": "grant.granted_by", "b": "charge.MISSING" }],
+      "expect": { "error_contains": "names no field on link" }
+    },
+    {
+      "name": "real-fields-equal-passes",
+      "why": "Regression guard: a genuine match still passes.",
+      "assertions": [{ "kind": "field_equals", "a": "grant.granted_by", "b": "charge.spender" }],
+      "expect": { "ok": true, "assertions_ok": [true] }
+    },
+    {
+      "name": "real-fields-differ-fails",
+      "why": "Regression guard: a genuine mismatch still fails, and fails as an assertion rather than an error.",
+      "assertions": [{ "kind": "field_equals", "a": "grant.granted_by", "b": "charge.amount" }],
+      "expect": { "ok": false, "assertions_ok": [false] }
+    },
+    {
+      "name": "unknown-link-must-error",
+      "why": "Naming a link that is not in the chain was already an error and must stay one.",
+      "assertions": [{ "kind": "field_equals", "a": "nosuchlink.field", "b": "grant.granted_by" }],
+      "expect": { "error_contains": "not in the chain" }
+    },
+    {
+      "name": "path-without-a-dot-must-error",
+      "why": "A path must be 'link.field'. A bare word names no field and must not silently resolve.",
+      "assertions": [{ "kind": "field_equals", "a": "grant", "b": "grant.granted_by" }],
+      "expect": { "error_contains": "must be 'link.field'" }
+    }
+  ]
+}
