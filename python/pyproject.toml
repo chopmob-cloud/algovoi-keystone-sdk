@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 # between the two distributions (last-writer-wins on install order).
 [project]
 name = "algovoi-keystone-compose"
-version = "0.3.0"
+version = "0.3.2"
 description = "Verify agentic-action keystone CHAINS offline (RFC 8785 JCS + SHA-256): @name-bound composition with scope-subset, not-revoked and journey assertions, plus the agent-passport client. Cython-compiled submodules of the algovoi_keystone namespace."
 readme = "README.md"
 requires-python = ">=3.10"
