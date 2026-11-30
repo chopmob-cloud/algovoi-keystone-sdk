@@ -115,3 +115,11 @@ Full docs live in [`docs/`](docs/):
 ## License
 
 Apache-2.0. (c) AlgoVoi. Keep the NOTICE attribution when you redistribute.
+
+## Related
+
+<!-- related:begin -->
+- [`algovoi-keystone`](https://github.com/chopmob-cloud/algovoi-keystone): the Keystone L2 SDK for building, governing and verifying agent actions
+- [`algovoi-fabric`](https://github.com/chopmob-cloud/algovoi-fabric): the Fabric composition spine over Keystone
+- [`algovoi-substrate`](https://github.com/chopmob-cloud/algovoi-substrate): the JCS (RFC 8785) canonicalisation substrate underneath
+<!-- related:end -->
