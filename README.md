@@ -119,7 +119,13 @@ Apache-2.0. (c) AlgoVoi. Keep the NOTICE attribution when you redistribute.
 ## Related
 
 <!-- related:begin -->
+Part of the AlgoVoi **documentation** category — [browse the documentation category](https://github.com/chopmob-cloud?tab=repositories&q=topic%3Adocumentation).
+
 - [`algovoi-keystone`](https://github.com/chopmob-cloud/algovoi-keystone): the Keystone L2 SDK for building, governing and verifying agent actions
 - [`algovoi-fabric`](https://github.com/chopmob-cloud/algovoi-fabric): the Fabric composition spine over Keystone
 - [`algovoi-substrate`](https://github.com/chopmob-cloud/algovoi-substrate): the JCS (RFC 8785) canonicalisation substrate underneath
+- [`.github`](https://github.com/chopmob-cloud/.github): AlgoVoi organization profile
+- [`algovoi-product-atlas`](https://github.com/chopmob-cloud/algovoi-product-atlas): Documentation-only atlas of every public AlgoVoi product and how each overlaps the key architectural elements
+- [`chopmob-cloud`](https://github.com/chopmob-cloud/chopmob-cloud): The open substrate for agentic payments
+- [`chopmob-cloud.github.io`](https://github.com/chopmob-cloud/chopmob-cloud.github.io): AlgoVoi substrate hub
 <!-- related:end -->
